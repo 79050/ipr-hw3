@@ -1,0 +1,44 @@
+name: Docker check
+
+on:
+  push:
+    paths:
+      - '.github/workflows/docker-check.yml'
+      - 'Dockerfile'
+      - '.dockerignore'
+      - 'app/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and start the container
+        run: |
+          docker build -t ipr-hw3 .
+          docker run -d --name ipr-hw3 -p 127.0.0.1:8080:8000 -e GREETING="Привет из Docker!" ipr-hw3
+      - name: Verify the greeting and counter
+        run: |
+          url=http://127.0.0.1:8080
+          curl -fsS --retry 10 --retry-connrefused --retry-delay 1 "$url/readyz"
+          curl -fsS "$url/" > before.json
+          curl -fsS -X POST "$url/increment" > increment.json
+          curl -fsS "$url/" > after.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          for path, count in (("before.json", 0), ("increment.json", 1), ("after.json", 1)):
+              data = json.loads(Path(path).read_text())
+              print(path, json.dumps(data, ensure_ascii=False))
+              assert data["greeting"] == "Привет из Docker!", data
+              assert data["storage"] == "sqlite", data
+              assert data["count"] == count, data
+          PY
+      - name: Read container logs
+        if: always()
+        run: docker logs ipr-hw3
