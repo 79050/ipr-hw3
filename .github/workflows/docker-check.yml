@@ -16,7 +16,7 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Build and start the container
         run: |
           docker build -t ipr-hw3 .
@@ -24,7 +24,7 @@ jobs:
       - name: Verify the greeting and counter
         run: |
           url=http://127.0.0.1:8080
-          curl -fsS --retry 10 --retry-connrefused --retry-delay 1 "$url/readyz"
+          curl -fsS --retry 10 --retry-all-errors --retry-delay 1 "$url/readyz"
           curl -fsS "$url/" > before.json
           curl -fsS -X POST "$url/increment" > increment.json
           curl -fsS "$url/" > after.json
